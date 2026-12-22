@@ -14,7 +14,9 @@
 #      (Z cannot be homed: the print is in the way)
 #   2. purges and wipes the nozzle (PURGE=mm, 0 = skip) and, with PROBE=1 (default),
 #      probes the bed next to the print to measure the real Z, corrects it (a power cut
-#      mid-layer leaves Z off by the bed mesh compensation or a z-hop)
+#      mid-layer leaves Z off by the bed mesh compensation or a z-hop). Not for a print
+#      taller than probe_max_z: probing lifts the bed until the nozzle touches it, which
+#      would push a tall print into the X/Y rods; the saved Z is used then
 #   3. heats the nozzle, restores offsets, modes, fans, pressure advance, mesh, excluded
 #      objects, moves to the saved position and continues the file at the saved layer.
 # _CLEAR_INTERRUPTED discards the saved state.
@@ -22,6 +24,8 @@
 # [kobra_plr]
 # path: ~/printer_data/power_loss_recovery.json
 # probe_temp: 140      nozzle temperature for wiping and probing
+# probe_max_z: 40      tallest print (mm) to probe next to; the rods are about 48 mm above
+#                      the nozzle tip (OrcaSlicer's extruder_clearance_height_to_rod)
 #
 # This file may be distributed under the terms of the GNU GPLv3 license.
 import json
@@ -41,6 +45,7 @@ class KobraPLR:
         self.path = os.path.expanduser(
             config.get('path', '~/printer_data/power_loss_recovery.json'))
         self.probe_temp = config.getfloat('probe_temp', 140., minval=0.)
+        self.probe_max_z = config.getfloat('probe_max_z', 40., minval=0.)
         self.gcode = self.printer.lookup_object('gcode')
         self.print_stats = self.printer.load_object(config, 'print_stats')
         self.sdcard = self.printer.load_object(config, 'virtual_sdcard')
@@ -222,7 +227,7 @@ class KobraPLR:
                 "action:prompt_text %s was interrupted at layer %s (Z %.2f, saved %s)."
                 % (state['filename'], layer, state['gcode_position'][2], saved),
                 "action:prompt_text Resume heats up, homes X/Y, cleans the nozzle, probes"
-                " next to the print and continues from the start of that layer. The print"
+                " next to a low print and continues from the start of that layer. The print"
                 " must still be stuck to the bed.",
                 "action:prompt_footer_button Discard|_CLEAR_INTERRUPTED|error",
                 "action:prompt_footer_button Later|RESPOND TYPE=command MSG=action:prompt_end",
@@ -259,6 +264,10 @@ class KobraPLR:
         x, y, z, e = state['gcode_position']
         lift_k = min(state['kinematic_z'] + LIFT, zmax)
         gcmd.respond_info("Resuming %s at layer %s" % (state['filename'], state['layer']))
+        if do_probe and state['kinematic_z'] > self.probe_max_z:
+            do_probe = 0
+            gcmd.respond_info("The print is taller than %.0f mm: no probing next to it,"
+                              " keeping the saved Z" % (self.probe_max_z,))
 
         # 1. bed heating, Z taken over from the saved state, X/Y homing above the print
         run("M117 Resuming print\nBED_MESH_CLEAR\nSET_GCODE_OFFSET X=0 Y=0 Z=0\n"
@@ -328,7 +337,8 @@ class KobraPLR:
                        (cx, max_y + c)):
             px = min(max(px, 10.), 240.)
             py = min(max(py, 10.), 240.)
-            if min_x - c / 2 <= px <= max_x + c / 2 and min_y - c / 2 <= py <= max_y + c / 2:
+            # moved closer than the clearance by the bed limits: no room there
+            if min_x - c < px < max_x + c and min_y - c < py < max_y + c:
                 continue
             return px, py
         return None

@@ -75,13 +75,15 @@ Later / Discard). `RESUME_INTERRUPTED`:
    140 °C;
 3. probes the bed 40 mm next to the print and corrects Z by the difference to the saved mesh
    (`PROBE=0` skips this; a correction over 3 mm stops the resume). Without it a cut during a
-   layer leaves Z off by the mesh compensation or a z-hop;
+   layer leaves Z off by the mesh compensation or a z-hop. Skipped for a print taller than
+   40 mm (`probe_max_z` in `[kobra_plr]`): probing lifts the bed to the nozzle, and a tall
+   print would hit the X/Y rods;
 4. heats to print temperature over the wiper, restores the state and continues the file
    from the start of the interrupted layer.
 
 Tested 2026-10-22: a PETG cube cut off at layer 15; Z corrected by +0.24 mm, the resumed
 layer joined the print cleanly. Limits: the print must still stick to the cooled bed; a
-print that covers almost the whole bed leaves no spot to probe (the saved Z is used); the
+print that leaves no spot 40 mm away from it is not probed next to (the saved Z is used); the
 layer info comes only from slicers that call `SET_PRINT_STATS_INFO CURRENT_LAYER`.
 
 ## Camera
