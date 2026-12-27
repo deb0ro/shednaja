@@ -25,7 +25,7 @@ stock stays in one, ShedNaja goes into the other, and you can switch between the
 | Web | Mainsail + Moonraker on port 80, camera stream (MJPEG, 640×480, 15 fps) |
 | Extras | Chamber light, buzzer (`M300`), Wi-Fi (uses your stock Wi-Fi settings). The Bluetooth controller comes up, but nothing uses it yet (no pairing tools) |
 | Updates | Over SSH or from a USB stick, with a progress screen; reads back what it wrote |
-| Power-loss recovery | `RESUME_INTERRUPTED` continues a print after a power cut from the layer it stopped in; Z is re-measured with the probe next to the print (needs the layer info the ShedNaja OrcaSlicer profile writes) |
+| Power-loss recovery | `RESUME_INTERRUPTED` continues a print after a power cut from the layer it stopped in; Z is re-measured with the probe next to a print up to 40 mm tall (needs the layer info the ShedNaja OrcaSlicer profile writes) |
 | Back to stock | `REBOOT_TO_STOCK` macro (Mainsail / HelixScreen), one tap |
 
 ## What does not work (yet)
